@@ -1,5 +1,6 @@
 """l10n GUI — ARB file editor built with NiceGUI."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -146,6 +147,41 @@ def browse_directory(raw: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Flutter gen-l10n helpers
+# ---------------------------------------------------------------------------
+def find_flutter_projects() -> list[Path]:
+    """Find Flutter project roots (directories with pubspec.yaml) under the ARB dir."""
+    arb_dir = _get_arb_dir()
+    if arb_dir is None:
+        return []
+    seen: set[Path] = set()
+    for pubspec in arb_dir.rglob("pubspec.yaml"):
+        project_root = pubspec.parent
+        if project_root not in seen:
+            seen.add(project_root)
+    return sorted(seen)
+
+
+async def run_gen_l10n(projects: list[Path]) -> list[tuple[Path, bool, str]]:
+    """Run `flutter gen-l10n` in each project. Returns list of (path, success, output)."""
+    results: list[tuple[Path, bool, str]] = []
+    for project in projects:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "flutter", "gen-l10n",
+                cwd=str(project),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await proc.communicate()
+            output = (stdout.decode() + stderr.decode()).strip()
+            results.append((project, proc.returncode == 0, output))
+        except Exception as exc:
+            results.append((project, False, str(exc)))
+    return results
+
+
+# ---------------------------------------------------------------------------
 # UI
 # ---------------------------------------------------------------------------
 def build_page():
@@ -156,6 +192,7 @@ def build_page():
     # ---- State holders ----
     grid_ref = {"grid": None, "locales": locales}
     filter_state = {"search": "", "missing_only": False}
+    dirty_state = {"dirty": False}
 
     # ---- Helper: rebuild stats text ----
     def stats_text(locs: list[str], miss: dict[str, int], total: int) -> str:
@@ -179,6 +216,10 @@ def build_page():
             stats_label = ui.label(stats_text(locales, missing, len(rows))).classes(
                 "text-sm text-gray-400"
             )
+            regen_btn = ui.button("Regenerate Dart", on_click=lambda: on_regen_click()).props(
+                "color=teal dense"
+            )
+            regen_btn.set_enabled(False)
             browse_btn = ui.button("Browse", on_click=lambda: open_browse_dialog()).props(
                 "color=indigo dense"
             )
@@ -264,11 +305,32 @@ def build_page():
         if ok:
             ui.notify(f"Saved {key} [{field}]", type="positive", position="bottom-right", timeout=1500)
             log.info("Saved %s [%s]", key, field)
+            dirty_state["dirty"] = True
+            regen_btn.set_enabled(True)
         else:
             ui.notify(f"Save failed: {key} [{field}]", type="negative", position="bottom-right")
             log.error("Save failed %s [%s]", key, field)
 
     grid.on("cellValueChanged", on_cell_changed)
+
+    # ---- Regenerate Dart handler ----
+    async def on_regen_click():
+        projects = find_flutter_projects()
+        if not projects:
+            ui.notify("No Flutter projects found under the selected directory", type="warning")
+            return
+        regen_btn.set_enabled(False)
+        ui.notify(f"Running flutter gen-l10n in {len(projects)} project(s)...", type="info", timeout=2000)
+        results = await run_gen_l10n(projects)
+        for project, success, output in results:
+            name = project.name
+            if success:
+                ui.notify(f"{name}: gen-l10n succeeded", type="positive", timeout=3000)
+                log.info("gen-l10n succeeded in %s", project)
+            else:
+                ui.notify(f"{name}: gen-l10n failed — {output[:200]}", type="negative", timeout=5000)
+                log.error("gen-l10n failed in %s: %s", project, output)
+        dirty_state["dirty"] = False
 
     # ---- Filtering ----
     async def apply_filter():
@@ -311,7 +373,7 @@ def build_page():
         await apply_filter()
 
     search_input.on("update:model-value", on_search_change)
-    missing_checkbox.on("update:model-value", on_missing_change)
+    missing_checkbox.on_value_change(on_missing_change)
 
     # ---- Browse Dialog ----
     browse_state = {"path": "", "parent": None, "history": [], "index": -1}
@@ -449,6 +511,9 @@ def build_page():
         filter_state["missing_only"] = False
         search_input.set_value("")
         missing_checkbox.set_value(False)
+
+        dirty_state["dirty"] = False
+        regen_btn.set_enabled(False)
 
         ui.notify(f"Loaded {len(new_rows)} keys from {len(locs)} locale(s)", type="positive")
 

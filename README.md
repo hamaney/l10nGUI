@@ -2,6 +2,8 @@
 
 A local-first ARB localization file editor. No cloud uploads, no build step — just a Python server and a browser.
 
+![l10n GUI Editor](assets/screenshot.png)
+
 ## Quick Start
 
 ```bash

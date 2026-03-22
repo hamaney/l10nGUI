@@ -1,0 +1,20 @@
+{
+  "@@locale": "fr",
+  "appTitle": "Mon App Voyage",
+  "welcomeMessage": "Bon retour, {username} !",
+  "searchPlaceholder": "Rechercher des destinations...",
+  "bookNow": "Réserver",
+  "cancelBooking": "Annuler la réservation",
+  "flightDetails": "Détails du vol",
+  "hotelCheckIn": "Date d'arrivée",
+  "hotelCheckOut": "Date de départ",
+  "totalPrice": "Total : {price}",
+  "settingsTitle": "Paramètres",
+  "darkMode": "Mode sombre",
+  "notifications": "Activer les notifications",
+  "languageSelect": "Langue",
+  "logOut": "Déconnexion",
+  "profileName": "Nom complet",
+  "profileEmail": "Adresse e-mail",
+  "saveChanges": "Enregistrer"
+}

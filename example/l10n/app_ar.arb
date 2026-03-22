@@ -1,0 +1,23 @@
+{
+  "@@locale": "ar",
+  "appTitle": "تطبيق السفر",
+  "welcomeMessage": "مرحباً بعودتك، {username}!",
+  "searchPlaceholder": "ابحث عن الوجهات...",
+  "bookNow": "احجز الآن",
+  "cancelBooking": "إلغاء الحجز",
+  "flightDetails": "تفاصيل الرحلة",
+  "hotelCheckIn": "تاريخ الوصول",
+  "hotelCheckOut": "تاريخ المغادرة",
+  "totalPrice": "الإجمالي: {price}",
+  "noResults": "لم يتم العثور على نتائج. جرّب بحثاً مختلفاً.",
+  "settingsTitle": "الإعدادات",
+  "darkMode": "الوضع الداكن",
+  "notifications": "تفعيل الإشعارات",
+  "languageSelect": "اللغة",
+  "logOut": "تسجيل الخروج",
+  "confirmDelete": "هل أنت متأكد أنك تريد حذف هذا العنصر؟",
+  "profileName": "الاسم الكامل",
+  "profileEmail": "البريد الإلكتروني",
+  "saveChanges": "حفظ التغييرات",
+  "loadingText": "جارٍ التحميل، يرجى الانتظار..."
+}

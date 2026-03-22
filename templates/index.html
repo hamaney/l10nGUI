@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>l10n GUI Editor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #1a1a1a;
+      font-size: 14px;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      color: #aab;
+    }
+
+    .stats .missing { color: #f59e0b; }
+    .stats .complete { color: #10b981; }
+
+    .toolbar {
+      padding: 12px 24px;
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+      position: sticky;
+      top: var(--header-h, 52px);
+      z-index: 99;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .toolbar input[type="text"] {
+      flex: 1;
+      max-width: 500px;
+      padding: 8px 12px;
+      border: 1px solid #d0d0d0;
+      border-radius: 6px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .toolbar input[type="text"]:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+    }
+
+    .toolbar label {
+      font-size: 13px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .match-count {
+      font-size: 13px;
+      color: #888;
+      white-space: nowrap;
+    }
+
+    .table-wrap {
+      padding: 0 24px 24px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      margin-top: 12px;
+    }
+
+    thead th {
+      background: #f8f8fc;
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 13px;
+      color: #555;
+      border-bottom: 2px solid #e0e0e0;
+      position: sticky;
+      top: calc(var(--header-h, 52px) + var(--toolbar-h, 52px));
+      z-index: 10;
+    }
+
+    thead th.col-key { width: 260px; min-width: 200px; }
+
+    tbody tr { border-bottom: 1px solid #f0f0f0; }
+    tbody tr:hover { background: #fafafe; }
+    tbody tr.hidden { display: none; }
+
+    tbody td {
+      padding: 4px 6px;
+      vertical-align: top;
+    }
+
+    td.cell-key {
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      font-size: 12px;
+      color: #6366f1;
+      padding: 10px 12px;
+      word-break: break-all;
+    }
+
+    td.cell-value { position: relative; }
+
+    td.cell-value textarea {
+      width: 100%;
+      min-height: 36px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: inherit;
+      resize: vertical;
+      background: transparent;
+      transition: border-color 0.15s, background 0.15s;
+      outline: none;
+    }
+
+    td.cell-value textarea:hover {
+      border-color: #d0d0d0;
+      background: #fafafa;
+    }
+
+    td.cell-value textarea:focus {
+      border-color: #6366f1;
+      background: #fff;
+      box-shadow: 0 0 0 2px rgba(99,102,241,0.12);
+    }
+
+    td.cell-value textarea.empty {
+      background: #fff8f0;
+      border-color: #fcd34d;
+    }
+
+    td.cell-value textarea.saving {
+      border-color: #60a5fa;
+    }
+
+    td.cell-value textarea.saved {
+      border-color: #10b981;
+      background: #f0fdf4;
+    }
+
+    td.cell-value textarea.save-error {
+      border-color: #ef4444;
+      background: #fef2f2;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1a1a2e;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 200;
+      pointer-events: none;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.error { background: #dc2626; }
+
+    /* Browse button */
+    .btn-browse {
+      background: #6366f1;
+      color: #fff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn-browse:hover { background: #4f46e5; }
+
+    .current-dir {
+      font-size: 12px;
+      color: #aab;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      max-width: 400px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Modal overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 600px;
+      max-width: 90vw;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h2 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: #888;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    .modal-close:hover { background: #f0f0f0; color: #333; }
+
+    .modal-nav {
+      padding: 8px 12px;
+      background: #f8f8fc;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #d0d0d0;
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #555;
+      transition: background 0.1s, color 0.1s;
+      flex-shrink: 0;
+    }
+    .nav-btn:hover:not(:disabled) { background: #eef; color: #333; }
+    .nav-btn:disabled { opacity: 0.35; cursor: default; }
+
+    .breadcrumb {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      overflow-x: auto;
+      padding: 0 6px;
+      scrollbar-width: none;
+    }
+    .breadcrumb::-webkit-scrollbar { display: none; }
+
+    .breadcrumb-seg {
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      cursor: pointer;
+      white-space: nowrap;
+      color: #6366f1;
+      transition: background 0.1s;
+    }
+    .breadcrumb-seg:hover { background: #e8e8ff; }
+    .breadcrumb-seg:last-child { color: #1a1a1a; font-weight: 600; }
+
+    .breadcrumb-sep {
+      color: #bbb;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .modal-path-input {
+      padding: 0 12px 8px;
+      background: #f8f8fc;
+      border-bottom: 1px solid #e0e0e0;
+      display: none;
+      gap: 8px;
+      align-items: center;
+    }
+    .modal-path-input.open { display: flex; }
+
+    .modal-path-input input {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid #d0d0d0;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      outline: none;
+    }
+    .modal-path-input input:focus { border-color: #6366f1; }
+
+    .modal-path-input button {
+      padding: 6px 12px;
+      border: 1px solid #d0d0d0;
+      border-radius: 4px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .modal-path-input button:hover { background: #f0f0f0; }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+    }
+
+    .file-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .file-list li {
+      padding: 8px 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      border-bottom: 1px solid #f5f5f5;
+      transition: background 0.1s;
+    }
+
+    .file-list li:hover { background: #f5f5ff; }
+
+    .file-list li .icon {
+      width: 18px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .file-list li.is-dir .icon { color: #f59e0b; }
+    .file-list li.is-arb .icon { color: #6366f1; }
+    .file-list li.is-file .icon { color: #aaa; }
+
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-footer .arb-info {
+      font-size: 13px;
+      color: #888;
+    }
+    .modal-footer .arb-info.found { color: #10b981; font-weight: 500; }
+
+    .btn-select {
+      background: #10b981;
+      color: #fff;
+      border: none;
+      padding: 8px 20px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-select:hover { background: #059669; }
+    .btn-select:disabled {
+      background: #d0d0d0;
+      cursor: not-allowed;
+    }
+
+    /* Empty state when no dir selected */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 24px;
+      color: #888;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .empty-state .icon-big { font-size: 48px; }
+    .empty-state p { font-size: 15px; max-width: 400px; }
+
+    /* Log panel */
+    .log-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 180px;
+      background: #111;
+      color: #0f0;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      font-size: 11px;
+      z-index: 250;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s;
+    }
+    .log-panel.hidden { transform: translateY(100%); }
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 12px;
+      background: #222;
+      border-top: 1px solid #444;
+      flex-shrink: 0;
+    }
+    .log-header span { color: #888; font-size: 11px; }
+    .log-header button {
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 2px 6px;
+    }
+    .log-header button:hover { color: #fff; }
+    .log-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 12px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .log-body .log-line { padding: 1px 0; }
+    .log-body .log-info { color: #0f0; }
+    .log-body .log-warn { color: #f59e0b; }
+    .log-body .log-error { color: #ef4444; }
+    .log-body .log-debug { color: #666; }
+    .log-toggle {
+      position: fixed;
+      bottom: 8px;
+      left: 8px;
+      background: #222;
+      color: #888;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      z-index: 251;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+    }
+    .log-toggle:hover { color: #fff; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <h1>l10n GUI Editor</h1>
+    <span class="current-dir" id="current-dir">{{ arb_dir }}</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px">
+    <div class="stats" id="stats">
+      {% if total_keys > 0 %}
+      <span>{{ total_keys }} keys</span>
+      {% for locale in locales %}
+        {% if missing.get(locale, 0) > 0 %}
+          <span class="missing">{{ locale }}: {{ missing.get(locale, 0) }} missing</span>
+        {% else %}
+          <span class="complete">{{ locale }}: complete</span>
+        {% endif %}
+      {% endfor %}
+      {% endif %}
+    </div>
+    <button class="btn-browse" id="btn-browse">Browse</button>
+  </div>
+</header>
+
+{% if total_keys == 0 %}
+<div class="empty-state" id="empty-state">
+  <div class="icon-big">📂</div>
+  <p>No ARB directory loaded.<br>Click <strong>Browse</strong> to select any folder — it will search all subfolders for <code>app_*.arb</code> files.</p>
+  <button class="btn-browse" id="btn-browse-empty">Browse</button>
+</div>
+{% endif %}
+
+<div class="toolbar" id="toolbar" {% if total_keys == 0 %}style="display:none"{% endif %}>
+  <input type="text" id="search" placeholder="Filter by key or value..." autocomplete="off">
+  <label>
+    <input type="checkbox" id="missing-only"> Missing only
+  </label>
+  <span class="match-count" id="match-count"></span>
+</div>
+
+<div class="table-wrap" id="table-wrap" {% if total_keys == 0 %}style="display:none"{% endif %}>
+  <table>
+    <thead id="thead">
+      <tr>
+        <th class="col-key">Key</th>
+        {% for locale in locales %}
+          <th>{{ locale }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      {% for row in rows %}
+      <tr data-key="{{ row.key }}">
+        <td class="cell-key">{{ row.key }}</td>
+        {% for locale in locales %}
+        <td class="cell-value">
+          <textarea
+            rows="1"
+            data-key="{{ row.key }}"
+            data-lang="{{ locale }}"
+            {% if locale == 'ar' %}dir="rtl"{% endif %}
+            {% if not row['values'][locale] %}class="empty"{% endif %}
+          >{{ row['values'][locale] }}</textarea>
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Browse modal -->
+<div class="modal-overlay" id="browse-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Select ARB Directory</h2>
+      <button class="modal-close" id="modal-close">&times;</button>
+    </div>
+    <div class="modal-nav">
+      <button class="nav-btn" id="nav-back" disabled title="Back">&#8592;</button>
+      <button class="nav-btn" id="nav-forward" disabled title="Forward">&#8594;</button>
+      <button class="nav-btn" id="nav-up" disabled title="Up one level">&#8593;</button>
+      <div class="breadcrumb" id="breadcrumb"></div>
+      <button class="nav-btn" id="nav-edit" title="Type a path">&#9998;</button>
+    </div>
+    <div class="modal-path-input" id="path-input-bar">
+      <input type="text" id="path-input" placeholder="/path/to/l10n">
+      <button id="path-go">Go</button>
+    </div>
+    <div class="modal-body">
+      <ul class="file-list" id="file-list"></ul>
+    </div>
+    <div class="modal-footer">
+      <span class="arb-info" id="arb-info">No ARB files here</span>
+      <button class="btn-select" id="btn-select-dir" disabled>Select This Directory</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<button class="log-toggle" id="log-toggle">Log</button>
+<div class="log-panel hidden" id="log-panel">
+  <div class="log-header">
+    <span>Frontend Log</span>
+    <div>
+      <button id="log-clear">Clear</button>
+      <button id="log-close">X</button>
+    </div>
+  </div>
+  <div class="log-body" id="log-body"></div>
+</div>
+
+<script>
+(function() {
+  // =========================================
+  // Measure sticky offsets
+  // =========================================
+  function setStickyOffsets() {
+    const hdr = document.querySelector('header');
+    const tb  = document.getElementById('toolbar');
+    if (hdr) document.documentElement.style.setProperty('--header-h', hdr.offsetHeight + 'px');
+    if (tb)  document.documentElement.style.setProperty('--toolbar-h', tb.offsetHeight + 'px');
+  }
+  setStickyOffsets();
+  window.addEventListener('resize', setStickyOffsets);
+
+  // =========================================
+  // Log panel
+  // =========================================
+  const logPanel = document.getElementById('log-panel');
+  const logBody = document.getElementById('log-body');
+  const logToggle = document.getElementById('log-toggle');
+
+  logToggle.addEventListener('click', () => logPanel.classList.toggle('hidden'));
+  document.getElementById('log-close').addEventListener('click', () => logPanel.classList.add('hidden'));
+  document.getElementById('log-clear').addEventListener('click', () => { logBody.innerHTML = ''; });
+
+  function flog(level, msg) {
+    const ts = new Date().toLocaleTimeString();
+    const line = document.createElement('div');
+    line.className = 'log-line log-' + level;
+    line.textContent = `[${ts}] [${level.toUpperCase()}] ${msg}`;
+    logBody.appendChild(line);
+    logBody.scrollTop = logBody.scrollHeight;
+    // Also mirror to browser console
+    if (level === 'error') console.error('[l10n]', msg);
+    else if (level === 'warn') console.warn('[l10n]', msg);
+    else console.log('[l10n]', msg);
+  }
+
+  // Log initial page state
+  const initialRows = document.querySelectorAll('#tbody tr[data-key]').length;
+  const initialDir = document.getElementById('current-dir').textContent;
+  flog('info', `Page loaded — ${initialRows} rows, dir="${initialDir || '(none)'}"`);
+  if (initialRows === 0 && initialDir) {
+    flog('warn', 'Dir is set but 0 rows rendered server-side — state may be stale');
+  }
+
+  // DOM diagnostic — run after layout
+  setTimeout(function() {
+    flog('debug', '--- DOM DIAGNOSTIC ---');
+    const tw = document.getElementById('table-wrap');
+    const tb = document.getElementById('toolbar');
+    const es = document.getElementById('empty-state');
+    const tbl = document.querySelector('table');
+    const thd = document.getElementById('thead');
+    const tbd = document.getElementById('tbody');
+
+    flog('debug', `table-wrap: display="${getComputedStyle(tw).display}" height=${tw.offsetHeight} visible=${tw.offsetHeight > 0}`);
+    flog('debug', `toolbar: display="${getComputedStyle(tb).display}" height=${tb.offsetHeight}`);
+    flog('debug', `empty-state: ${es ? 'EXISTS display="' + getComputedStyle(es).display + '"' : 'NOT IN DOM'}`);
+    flog('debug', `table: display="${getComputedStyle(tbl).display}" height=${tbl.offsetHeight}`);
+    flog('debug', `thead: ${thd.querySelectorAll('th').length} columns`);
+
+    const allTr = tbd.querySelectorAll('tr');
+    const hiddenTr = tbd.querySelectorAll('tr.hidden');
+    flog('debug', `tbody: ${allTr.length} rows total, ${hiddenTr.length} hidden`);
+
+    if (allTr.length > 0) {
+      const firstTr = allTr[0];
+      flog('debug', `first row: height=${firstTr.offsetHeight} display="${getComputedStyle(firstTr).display}" key="${firstTr.dataset.key}"`);
+      const firstTa = firstTr.querySelector('textarea');
+      if (firstTa) {
+        flog('debug', `first textarea: height=${firstTa.offsetHeight} scrollH=${firstTa.scrollHeight} value="${firstTa.value.substring(0, 40)}..."`);
+      }
+    }
+
+    // Check if table-wrap has inline style hiding it
+    flog('debug', `table-wrap inline style: "${tw.getAttribute('style') || '(none)'}"`);
+    flog('debug', `toolbar inline style: "${tb.getAttribute('style') || '(none)'}"`);
+    flog('debug', '--- END DIAGNOSTIC ---');
+  }, 100);
+
+  const searchInput = document.getElementById('search');
+  const missingOnly = document.getElementById('missing-only');
+  const matchCount = document.getElementById('match-count');
+  const tbody = document.getElementById('tbody');
+  const thead = document.getElementById('thead');
+  const toast = document.getElementById('toast');
+  const toolbar = document.getElementById('toolbar');
+  const tableWrap = document.getElementById('table-wrap');
+  const statsEl = document.getElementById('stats');
+  const currentDirEl = document.getElementById('current-dir');
+
+  function getRows() { return Array.from(tbody.querySelectorAll('tr')); }
+
+  // --- Filter ---
+  function applyFilter() {
+    const q = searchInput.value.toLowerCase().trim();
+    const onlyMissing = missingOnly.checked;
+    let visible = 0;
+    const rows = getRows();
+
+    rows.forEach(tr => {
+      const key = tr.dataset.key.toLowerCase();
+      const textareas = tr.querySelectorAll('textarea');
+      const values = Array.from(textareas).map(ta => ta.value.toLowerCase());
+      const allValues = values.join(' ');
+      const hasMissing = Array.from(textareas).some(ta => !ta.value.trim());
+
+      const matchesSearch = !q || key.includes(q) || allValues.includes(q);
+      const matchesMissing = !onlyMissing || hasMissing;
+
+      if (matchesSearch && matchesMissing) {
+        tr.classList.remove('hidden');
+        visible++;
+      } else {
+        tr.classList.add('hidden');
+      }
+    });
+
+    matchCount.textContent = q || onlyMissing ? `${visible} / ${rows.length}` : '';
+  }
+
+  searchInput.addEventListener('input', applyFilter);
+  missingOnly.addEventListener('change', applyFilter);
+
+  // --- Auto-resize textareas ---
+  function autoResize(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = ta.scrollHeight + 'px';
+  }
+
+  function initTextareas() {
+    document.querySelectorAll('textarea').forEach(ta => {
+      autoResize(ta);
+      ta.addEventListener('input', () => autoResize(ta));
+    });
+  }
+  initTextareas();
+
+  // --- Debounced save ---
+  const timers = {};
+
+  function showToast(msg, isError) {
+    toast.textContent = msg;
+    toast.className = 'toast visible' + (isError ? ' error' : '');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => { toast.className = 'toast'; }, 2000);
+  }
+
+  function saveValue(ta) {
+    const key = ta.dataset.key;
+    const lang = ta.dataset.lang;
+    const value = ta.value;
+
+    ta.classList.remove('saved', 'save-error');
+    ta.classList.add('saving');
+    flog('debug', `Saving ${key} [${lang}]...`);
+
+    fetch(`/api/strings/${encodeURIComponent(key)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang, value })
+    })
+    .then(r => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then(() => {
+      ta.classList.remove('saving', 'empty');
+      ta.classList.add('saved');
+      if (!value.trim()) ta.classList.add('empty');
+      flog('info', `Saved ${key} [${lang}]`);
+      setTimeout(() => ta.classList.remove('saved'), 1500);
+    })
+    .catch(err => {
+      ta.classList.remove('saving');
+      ta.classList.add('save-error');
+      flog('error', `Save failed ${key} [${lang}]: ${err.message}`);
+      showToast(`Save failed: ${err.message}`, true);
+      setTimeout(() => ta.classList.remove('save-error'), 3000);
+    });
+  }
+
+  tbody.addEventListener('input', function(e) {
+    if (e.target.tagName !== 'TEXTAREA') return;
+    const ta = e.target;
+    const id = `${ta.dataset.key}:${ta.dataset.lang}`;
+
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(() => saveValue(ta), 300);
+  });
+
+  // --- Keyboard: Tab moves to next cell, Shift+Tab to previous ---
+  tbody.addEventListener('keydown', function(e) {
+    if (e.key !== 'Tab') return;
+    const ta = e.target;
+    if (ta.tagName !== 'TEXTAREA') return;
+
+    const allTextareas = Array.from(tbody.querySelectorAll('tr:not(.hidden) textarea'));
+    const idx = allTextareas.indexOf(ta);
+    if (idx === -1) return;
+
+    const next = e.shiftKey ? idx - 1 : idx + 1;
+    if (next >= 0 && next < allTextareas.length) {
+      e.preventDefault();
+      allTextareas[next].focus();
+    }
+  });
+
+  // =========================================
+  // Browse modal
+  // =========================================
+  const modal = document.getElementById('browse-modal');
+  const pathInput = document.getElementById('path-input');
+  const pathInputBar = document.getElementById('path-input-bar');
+  const fileList = document.getElementById('file-list');
+  const arbInfo = document.getElementById('arb-info');
+  const btnSelect = document.getElementById('btn-select-dir');
+  const breadcrumb = document.getElementById('breadcrumb');
+  const navBack = document.getElementById('nav-back');
+  const navForward = document.getElementById('nav-forward');
+  const navUp = document.getElementById('nav-up');
+  const navEdit = document.getElementById('nav-edit');
+
+  let currentBrowsePath = '';
+  let currentParent = null;
+  const history = [];
+  let historyIndex = -1;
+
+  function openModal() {
+    modal.classList.add('open');
+    pathInputBar.classList.remove('open');
+    // Start at the currently loaded directory, or fall back to home
+    const startPath = currentDirEl.textContent.trim() || currentBrowsePath || '';
+    browseTo(startPath, true);
+  }
+  function closeModal() { modal.classList.remove('open'); }
+
+  document.getElementById('btn-browse').addEventListener('click', openModal);
+  const btnEmpty = document.getElementById('btn-browse-empty');
+  if (btnEmpty) btnEmpty.addEventListener('click', openModal);
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) closeModal();
+  });
+
+  // Toggle path input bar
+  navEdit.addEventListener('click', function() {
+    const isOpen = pathInputBar.classList.toggle('open');
+    if (isOpen) {
+      pathInput.value = currentBrowsePath;
+      pathInput.focus();
+      pathInput.select();
+    }
+  });
+
+  document.getElementById('path-go').addEventListener('click', function() {
+    pathInputBar.classList.remove('open');
+    browseTo(pathInput.value, true);
+  });
+  pathInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      pathInputBar.classList.remove('open');
+      browseTo(pathInput.value, true);
+    }
+  });
+
+  // Navigation buttons
+  navBack.addEventListener('click', function() {
+    if (historyIndex > 0) {
+      historyIndex--;
+      browseTo(history[historyIndex], false);
+    }
+  });
+  navForward.addEventListener('click', function() {
+    if (historyIndex < history.length - 1) {
+      historyIndex++;
+      browseTo(history[historyIndex], false);
+    }
+  });
+  navUp.addEventListener('click', function() {
+    if (currentParent) browseTo(currentParent, true);
+  });
+
+  function updateNavButtons() {
+    navBack.disabled = historyIndex <= 0;
+    navForward.disabled = historyIndex >= history.length - 1;
+    navUp.disabled = !currentParent;
+  }
+
+  function renderBreadcrumb(path) {
+    breadcrumb.innerHTML = '';
+    if (!path) return;
+
+    // Split path into segments — handle leading /
+    const parts = path.split('/').filter(Boolean);
+    let accumulated = '';
+
+    parts.forEach((part, i) => {
+      accumulated += '/' + part;
+      const segPath = accumulated;
+
+      if (i > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'breadcrumb-sep';
+        sep.textContent = '/';
+        breadcrumb.appendChild(sep);
+      }
+
+      const seg = document.createElement('span');
+      seg.className = 'breadcrumb-seg';
+      seg.textContent = part;
+      seg.addEventListener('click', () => browseTo(segPath, true));
+      breadcrumb.appendChild(seg);
+    });
+
+    // Scroll breadcrumb to end
+    breadcrumb.scrollLeft = breadcrumb.scrollWidth;
+  }
+
+  function browseTo(path, addToHistory) {
+    flog('debug', `browseTo("${path}")`);
+    const url = '/api/browse' + (path ? '?path=' + encodeURIComponent(path) : '');
+    fetch(url).then(r => r.json()).then(data => {
+      if (data.error) {
+        flog('error', `Browse error: ${data.error}`);
+        showToast(data.error, true);
+        return;
+      }
+      flog('info', `Browsed to ${data.path} — ${data.entries.length} entries, ${data.arb_count} ARB files`);
+      currentBrowsePath = data.path;
+      currentParent = data.parent;
+      pathInput.value = data.path;
+
+      // History management
+      if (addToHistory) {
+        // Truncate forward history
+        history.splice(historyIndex + 1);
+        history.push(data.path);
+        historyIndex = history.length - 1;
+      }
+      updateNavButtons();
+      renderBreadcrumb(data.path);
+
+      fileList.innerHTML = '';
+
+      data.entries.forEach(entry => {
+        if (!entry.is_dir && !entry.is_arb) return;
+        const li = document.createElement('li');
+        li.className = entry.is_dir ? 'is-dir' : 'is-arb';
+        const icon = entry.is_dir ? '📁' : '📄';
+        li.innerHTML = `<span class="icon">${icon}</span><span>${entry.name}</span>`;
+        if (entry.is_dir) {
+          li.addEventListener('click', () => browseTo(entry.path, true));
+        }
+        fileList.appendChild(li);
+      });
+
+      // Update footer
+      if (data.arb_count > 0) {
+        arbInfo.textContent = `${data.arb_count} ARB file(s) found (including subfolders)`;
+        arbInfo.className = 'arb-info found';
+        btnSelect.disabled = false;
+      } else {
+        arbInfo.textContent = 'No ARB files found (searches subfolders)';
+        arbInfo.className = 'arb-info';
+        btnSelect.disabled = true;
+      }
+    }).catch(err => {
+      showToast('Browse failed: ' + err.message, true);
+    });
+  }
+
+  // Select directory
+  btnSelect.addEventListener('click', function() {
+    btnSelect.disabled = true;
+    btnSelect.textContent = 'Loading...';
+    flog('info', `Setting directory: ${currentBrowsePath}`);
+
+    fetch('/api/set-directory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: currentBrowsePath })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) {
+        flog('error', `Set directory failed: ${data.error}`);
+        showToast(data.error, true);
+        btnSelect.disabled = false;
+        btnSelect.textContent = 'Select This Directory';
+        return;
+      }
+      flog('info', `Directory set OK: ${data.path}, locales: ${data.locales.join(', ')}`);
+      closeModal();
+      btnSelect.textContent = 'Select This Directory';
+      reloadTable();
+    })
+    .catch(err => {
+      flog('error', `Set directory network error: ${err.message}`);
+      showToast('Failed: ' + err.message, true);
+      btnSelect.disabled = false;
+      btnSelect.textContent = 'Select This Directory';
+    });
+  });
+
+  // Reload table from API
+  function reloadTable() {
+    flog('info', 'Reloading table from /api/strings...');
+    fetch('/api/strings').then(r => r.json()).then(data => {
+      flog('info', `Got ${data.total_keys} keys, locales: ${data.locales.join(', ')}`);
+
+      // Hide empty state, show toolbar + table
+      const empty = document.getElementById('empty-state');
+      if (empty) {
+        flog('debug', 'Hiding empty-state div');
+        empty.style.display = 'none';
+      }
+      toolbar.style.display = '';
+      tableWrap.style.display = '';
+
+      currentDirEl.textContent = currentBrowsePath;
+
+      // Rebuild thead
+      let thHtml = '<tr><th class="col-key">Key</th>';
+      data.locales.forEach(loc => { thHtml += `<th>${loc}</th>`; });
+      thHtml += '</tr>';
+      thead.innerHTML = thHtml;
+
+      // Rebuild tbody
+      let tbHtml = '';
+      data.rows.forEach(row => {
+        tbHtml += `<tr data-key="${row.key}">`;
+        tbHtml += `<td class="cell-key">${row.key}</td>`;
+        data.locales.forEach(loc => {
+          const val = row.values[loc] || '';
+          const dir = loc === 'ar' ? ' dir="rtl"' : '';
+          const cls = val ? '' : ' class="empty"';
+          // Escape HTML in values
+          const escaped = val.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          tbHtml += `<td class="cell-value"><textarea rows="1" data-key="${row.key}" data-lang="${loc}"${dir}${cls}>${escaped}</textarea></td>`;
+        });
+        tbHtml += '</tr>';
+      });
+      tbody.innerHTML = tbHtml;
+
+      // Update stats
+      let statsHtml = `<span>${data.total_keys} keys</span>`;
+      data.locales.forEach(loc => {
+        const m = data.missing[loc] || 0;
+        if (m > 0) {
+          statsHtml += `<span class="missing">${loc}: ${m} missing</span>`;
+        } else {
+          statsHtml += `<span class="complete">${loc}: complete</span>`;
+        }
+      });
+      statsEl.innerHTML = statsHtml;
+
+      // Re-init textareas and filter
+      initTextareas();
+      searchInput.value = '';
+      missingOnly.checked = false;
+      applyFilter();
+      flog('info', `Table rebuilt: ${data.rows.length} rows in DOM`);
+    }).catch(err => {
+      flog('error', `reloadTable failed: ${err.message}`);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>

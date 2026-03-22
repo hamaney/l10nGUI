@@ -1,0 +1,13 @@
+{
+  "name": "l10n GUI Editor",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "forwardPorts": [5555],
+  "postCreateCommand": "pip install -r requirements.txt",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"]
+    }
+  }
+}
